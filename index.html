@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkB LAN Audio Call - Modern Web3</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/web3/4.16.0/web3.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #2d1b4e 0%, #1a1a1a 100%);
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+
+        .container {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            padding: 2rem;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 600px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+
+        h1 {
+            color: #fff;
+            text-align: center;
+            margin-bottom: 2rem;
+            font-size: 2rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+
+        .status, .meter, .web3-status {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+
+        .meter {
+            background: linear-gradient(90deg, rgba(147, 51, 234, 0.3) 0%, rgba(79, 70, 229, 0.3) 100%);
+        }
+
+
+        .device-selector, #callInput {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+
+        .device-selector:focus, #callInput:focus {
+            border-color: #9333ea;
+            box-shadow: 0 0 0 2px rgba(147, 51, 234, 0.2);
+        }
+
+
+        .device-selector option {
+            background: #2d1b4e;
+            color: #fff;
+        }
+
+
+        .button-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+
+
+        button {
+            padding: 0.8rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, #9333ea 0%, #4f46e5 100%);
+            color: white;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+        }
+
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(147, 51, 234, 0.3);
+        }
+
+
+        button:disabled {
+            background: rgba(255, 255, 255, 0.1);
+            cursor: not-allowed;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+
+        .error {
+            background: rgba(220, 38, 38, 0.1);
+            border: 1px solid rgba(220, 38, 38, 0.3);
+            color: #fecaca;
+            padding: 1rem;
+            border-radius: 8px;
+            margin: 1rem 0;
+        }
+
+
+        .call-record {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 1rem;
+            margin: 0.5rem 0;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+
+        .call-record:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+
+        .call-record p {
+            margin: 0.25rem 0;
+            font-size: 0.9rem;
+        }
+
+
+        #callsHistory h3 {
+            margin: 1.5rem 0 1rem 0;
+            color: #9333ea;
+            font-size: 1.2rem;
+        }
+
+
+        .active-call {
+            animation: pulse 2s infinite;
+        }
+
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(147, 51, 234, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(147, 51, 234, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(147, 51, 234, 0); }
+        }
+
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-left: 10px;
+        }
+
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>LinkB LAN Audio Call</h1>
+       
+        <div class="web3-status" id="web3Status">Web3 Status: Not Connected</div>
+        <div class="status" id="statusDiv">Status: Not Connected</div>
+        <div class="meter" id="audioMeter">Audio Level: 0</div>
+       
+        <select id="deviceSelector" class="device-selector">
+            <option value="">Select Audio Device</option>
+        </select>
+
+
+        <div class="button-container">
+            <button id="connectWalletBtn">Connect Wallet</button>
+            <button id="audioButton">Start Audio</button>
+            <button id="callButton" disabled>Create Call</button>
+            <button id="muteButton" disabled>Mute</button>
+            <button id="hangupButton" disabled>Hang Up</button>
+        </div>
+
+
+        <input type="text" id="callInput" placeholder="Enter Call ID" />
+        <button id="answerButton" disabled>Answer Call</button>
+
+
+        <div id="errorDisplay" class="error" style="display: none;"></div>
+
+
+        <div class="calls-history" id="callsHistory">
+            <h3>Recent Calls</h3>
+        </div>
+    </div>
+
+
+    <script type="module">
+
+
+        let web3;
+        let contract;
+        let userAccount;
+        let pc = null;
+        let localStream = null;
+        let remoteStream = null;
+        let audioContext = null;
+        let isMuted = false;
+        let currentCallId = null;
+        let callTimeout = null;
+       
+        // Firebase configuration
+        const firebaseConfig = {
+  apiKey: "AIzaSyCkSwuvBdwIOI2CsJ-EYVtSyp4wNqjvsYk",
+  authDomain: "call-4f177.firebaseapp.com",
+  projectId: "call-4f177",
+  storageBucket: "call-4f177.firebasestorage.app",
+  messagingSenderId: "804185032840",
+  appId: "1:804185032840:web:804e13325f77e146bc373d",
+  measurementId: "G-W8GQLJXCRC"
+    };
+
+
+     // Initialize Firebase at the start
+     firebase.initializeApp(firebaseConfig);
+     const firestore = firebase.firestore();
+
+
+         // Error handling utility
+         function showError(message) {
+            console.error('Error:', message);
+            const errorDisplay = document.getElementById('errorDisplay');
+            errorDisplay.textContent = message;
+            errorDisplay.style.display = 'block';
+            setTimeout(() => {
+                errorDisplay.style.display = 'none';
+            }, 5000);
+        }
+     // Add Firebase connection status check
+     async function checkFirebaseConnection() {
+            try {
+                await firebase.firestore().collection('test').doc('test').set({
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                console.log('Firebase connection successful');
+                return true;
+            } catch (error) {
+                console.error('Firebase connection error:', error);
+                showError('Failed to connect to Firebase');
+                return false;
+            }
+        }
+
+
+
+
+        const PINATA_API_KEY = 'fab707e9caa0c6679210';
+        const PINATA_SECRET_KEY = 'c28988b50b13c4e06c3eee0938d688765bb037aba77b96306ab0207f0671f9f1';
+        const PINATA_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySW5mb3JtYXRpb24iOnsiaWQiOiI3NjQxZjJlOS03NGY5LTRiMzYtOWNjMy03M2U1ZmZkMTJlMTQiLCJlbWFpbCI6ImFzd2lua3VtYXIyMzIzQHByb3Rvbi5tZSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJwaW5fcG9saWN5Ijp7InJlZ2lvbnMiOlt7ImRlc2lyZWRSZXBsaWNhdGlvbkNvdW50IjoxLCJpZCI6IkZSQTEifSx7ImRlc2lyZWRSZXBsaWNhdGlvbkNvdW50IjoxLCJpZCI6Ik5ZQzEifV0sInZlcnNpb24iOjF9LCJtZmFfZW5hYmxlZCI6ZmFsc2UsInN0YXR1cyI6IkFDVElWRSJ9LCJhdXRoZW50aWNhdGlvblR5cGUiOiJzY29wZWRLZXkiLCJzY29wZWRLZXlLZXkiOiJmYWI3MDdlOWNhYTBjNjY3OTIxMCIsInNjb3BlZEtleVNlY3JldCI6ImMyODk4OGI1MGIxM2M0ZTA2YzNlZWUwOTM4ZDY4ODc2NWJiMDM3YWJhNzdiOTYzMDZhYjAyMDdmMDY3MWY5ZjEiLCJleHAiOjE3NjY2ODYyNTR9.2gxYKx9o3AxMaUm45DRTA3heODFnpbKJwWJ4uKwwgKE';
+
+
+        async function pinJSONToIPFS(metadata) {
+            try {
+                const response = await axios.post(
+                    'https://api.pinata.cloud/pinning/pinJSONToIPFS',
+                    metadata,
+                    {
+                        headers: {
+                            'Authorization': `Bearer ${PINATA_JWT}`,
+                            'Content-Type': 'application/json'
+                        }
+                    }
+                );
+                return response.data.IpfsHash;
+            } catch (error) {
+                console.error('Error pinning to Pinata:', error);
+                throw new Error('Failed to store metadata');
+            }
+        }
+
+
+        async function getFromIPFS(hash) {
+            try {
+                const response = await axios.get(`https://gateway.pinata.cloud/ipfs/${hash}`);
+                return response.data;
+            } catch (error) {
+                console.error('Error retrieving from Pinata:', error);
+                throw new Error('Failed to retrieve metadata');
+            }
+        }
+
+
+        // Contract configuration
+        const CONTRACT_ADDRESS = '0x5EED90dAf5Ee9565502F11a70bAf0024f683872c';
+        const CONTRACT_ABI = [ {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "string",
+          "name": "callId",
+          "type": "string"
+        },
+        {
+          "indexed": false,
+          "internalType": "address",
+          "name": "receiver",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "timestamp",
+          "type": "uint256"
+        }
+      ],
+      "name": "CallAnswered",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "string",
+          "name": "callId",
+          "type": "string"
+        },
+        {
+          "indexed": false,
+          "internalType": "string",
+          "name": "ipfsHash",
+          "type": "string"
+        },
+        {
+          "indexed": false,
+          "internalType": "address",
+          "name": "caller",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "timestamp",
+          "type": "uint256"
+        }
+      ],
+      "name": "CallCreated",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "string",
+          "name": "callId",
+          "type": "string"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "timestamp",
+          "type": "uint256"
+        }
+      ],
+      "name": "CallEnded",
+      "type": "event"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "string",
+          "name": "callId",
+          "type": "string"
+        }
+      ],
+      "name": "answerCall",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "string",
+          "name": "",
+          "type": "string"
+        }
+      ],
+      "name": "calls",
+      "outputs": [
+        {
+          "internalType": "string",
+          "name": "ipfsHash",
+          "type": "string"
+        },
+        {
+          "internalType": "address",
+          "name": "caller",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "receiver",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "timestamp",
+          "type": "uint256"
+        },
+        {
+          "internalType": "bool",
+          "name": "active",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "string",
+          "name": "callId",
+          "type": "string"
+        },
+        {
+          "internalType": "string",
+          "name": "ipfsHash",
+          "type": "string"
+        }
+      ],
+      "name": "createCall",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "string",
+          "name": "callId",
+          "type": "string"
+        }
+      ],
+      "name": "endCall",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "string",
+          "name": "callId",
+          "type": "string"
+        }
+      ],
+      "name": "getCallDetails",
+      "outputs": [
+        {
+          "components": [
+            {
+              "internalType": "string",
+              "name": "ipfsHash",
+              "type": "string"
+            },
+            {
+              "internalType": "address",
+              "name": "caller",
+              "type": "address"
+            },
+            {
+              "internalType": "address",
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "internalType": "uint256",
+              "name": "timestamp",
+              "type": "uint256"
+            },
+            {
+              "internalType": "bool",
+              "name": "active",
+              "type": "bool"
+            }
+          ],
+          "internalType": "struct CallMetadata.Call",
+          "name": "",
+          "type": "tuple"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "user",
+          "type": "address"
+        }
+      ],
+      "name": "getUserCalls",
+      "outputs": [
+        {
+          "internalType": "string[]",
+          "name": "",
+          "type": "string[]"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "userCalls",
+      "outputs": [
+        {
+          "internalType": "string",
+          "name": "",
+          "type": "string"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    }];
+
+
+
+
+        // Initialize Web3 with error handling
+        async function initWeb3() {
+            try {
+                if (typeof window.ethereum === 'undefined') {
+                    throw new Error('MetaMask not detected. Please install MetaMask.');
+                }
+
+
+                web3 = new Web3(window.ethereum);
+               
+                // Request account access
+                try {
+                    await window.ethereum.request({
+                        method: 'eth_requestAccounts'
+                    });
+                } catch (error) {
+                    throw new Error('User denied account access');
+                }
+
+
+                web3 = new Web3(window.ethereum);
+                const accounts = await web3.eth.getAccounts();
+                userAccount = accounts[0];
+
+
+                // Initialize contract
+                try {
+                    contract = new web3.eth.Contract(CONTRACT_ABI, CONTRACT_ADDRESS);
+                    const isContractValid = await validateContractState();
+        if (!isContractValid) {
+            throw new Error('Contract validation failed');
+        }
+                } catch (error) {
+                    throw new Error('Failed to initialize contract');
+                }
+               
+
+
+                document.getElementById('web3Status').textContent =
+                    `Web3 Status: Connected (${userAccount.substring(0, 6)}...${userAccount.substring(38)})`;
+                document.getElementById('connectWalletBtn').textContent = 'Wallet Connected';
+
+
+                // Setup event listeners for account changes
+                window.ethereum.on('accountsChanged', handleAccountChange);
+                window.ethereum.on('chainChanged', handleChainChange);
+
+
+                await updateCallHistory();
+            } catch (error) {
+                console.error('Web3 initialization error:', error);
+                showError(error.message);
+            }
+        }
+
+
+        // Handle account changes
+        function handleAccountChange(accounts) {
+            if (accounts.length === 0) {
+                userAccount = null;
+                document.getElementById('web3Status').textContent = 'Web3 Status: No Account Connected';
+                showError('Please connect your wallet.');
+            } else {
+                userAccount = accounts[0];
+                document.getElementById('web3Status').textContent =
+                    `Web3 Status: Connected (${userAccount.substring(0, 6)}...${userAccount.substring(38)})`;
+                updateCallHistory();
+            }
+        }
+
+
+        // Handle chain changes
+        function handleChainChange() {
+            window.location.reload();
+        }
+
+
+        // Initialize WebRTC peer connection with proper configuration
+        async function initializePeerConnection() {
+            try {
+                const configuration = {
+                    iceServers: [
+                        {
+                            urls: [
+                                'stun:stun1.l.google.com:19302',
+                                'stun:stun2.l.google.com:19302'
+                            ]
+                        }
+                    ],
+                    iceCandidatePoolSize: 10
+                };
+
+
+                 pc = new RTCPeerConnection(configuration);
+
+
+                         // Add proper error handlers
+                         pc.onerror = (error) => {
+                    console.error('PeerConnection error:', error);
+                    showError('Connection error occurred');
+                };
+
+
+                pc.oniceconnectionstatechange = () => {
+                    if (pc.iceConnectionState === 'failed') {
+                        console.error('ICE connection failed');
+                        handleCallEnd();
+                    }
+                };
+
+
+                return pc;
+            } catch (error) {
+                console.error('Failed to initialize peer connection:', error);
+                throw error;
+            }
+        }
+
+
+ 
+
+
+        // Audio initialization with proper error handling
+        async function initializeAudio(deviceId = '') {
+            try {
+                if (localStream) {
+                    localStream.getTracks().forEach(track => track.stop());
+                }
+
+
+                const constraints = {
+                    audio: deviceId ? { deviceId: { exact: deviceId } } : true,
+                    video: false
+                };
+
+
+                localStream = await navigator.mediaDevices.getUserMedia(constraints);
+                setupAudioMeter(localStream);
+
+
+                // Enable relevant buttons
+                document.getElementById('callButton').disabled = false;
+                document.getElementById('answerButton').disabled = false;
+                document.getElementById('muteButton').disabled = false;
+                document.getElementById('audioButton').disabled = true;
+
+
+                updateStatus('Audio initialized');
+            } catch (error) {
+                console.error('Audio initialization error:', error);
+                showError('Failed to access microphone. Please check permissions.');
+            }
+        }
+        // Update status display
+        function updateStatus(message) {
+            const statusDiv = document.getElementById('statusDiv');
+            if (statusDiv) {
+                statusDiv.textContent = `Status: ${message}`;
+            }
+        }
+
+
+
+
+        //createCall function
+        async function createCall() {
+    if (!userAccount) {
+        showError('Please connect your wallet first.');
+        return;
+    }
+
+
+    try {
+        const timestamp = Date.now();
+                const randomStr = Math.random().toString(36).substring(2, 15);
+                const callId = `${timestamp}-${randomStr}`;
+                currentCallId = callId;
+               
+                // Initialize peer connection
+                pc = await initializePeerConnection();
+                      // Create a new document in Firebase with the call ID
+                      const callDocRef = firestore.collection('calls').doc(callId);
+               
+                // Set up ICE candidate collection
+                const iceCandidatesCollection = callDocRef.collection('offerCandidates');
+               
+                pc.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        // Add candidate to Firebase
+                        iceCandidatesCollection.add(event.candidate.toJSON()).catch(error => {
+                            console.error('Error adding ICE candidate:', error);
+                            showError('Failed to establish connection');
+                        });
+                    }
+                };
+        // Create offer
+        const offerDescription = await pc.createOffer();
+        await pc.setLocalDescription(offerDescription);
+
+
+        // Store call data
+        const callData = {
+                    offer: {
+                        sdp: offerDescription.sdp,
+                        type: offerDescription.type
+                    },
+                    created: firebase.firestore.FieldValue.serverTimestamp(),
+                    caller: userAccount,
+                    status: 'pending',
+                    timestamp: timestamp
+                };
+
+
+        await callDocRef.set(callData);
+
+
+        // Store on blockchain
+        const metadata = {
+            callId: callId,
+            caller: userAccount,
+            timestamp: timestamp,
+            type: 'audio'
+        };
+        const ipfsHash = await pinJSONToIPFS(metadata);
+
+
+        await contract.methods.createCall(callId, ipfsHash).send({
+            from: userAccount,
+            gas: 200000
+        });
+
+
+        // Listen for answer
+        const unsubscribe = callDocRef.onSnapshot((snapshot) => {
+                    const data = snapshot.data();
+                    if (!pc.currentRemoteDescription && data?.answer) {
+                        const answerDescription = new RTCSessionDescription(data.answer);
+                        pc.setRemoteDescription(answerDescription).catch(error => {
+                            console.error('Error setting remote description:', error);
+                            showError('Failed to establish connection');
+                        });
+                    }
+                }, error => {
+                    console.error('Error listening for answer:', error);
+                    showError('Failed to listen for answer');
+                });
+
+
+                // Update UI
+                document.getElementById('callInput').value = callId;
+                document.getElementById('hangupButton').disabled = false;
+                updateStatus('Call created - ID: ' + callId);
+               
+                // Log success for debugging
+                console.log('Call created successfully:', callId);
+               
+                // Update call history
+                await updateCallHistory();
+
+
+            } catch (error) {
+                console.error('Error creating call:', error);
+                showError(error.message);
+                handleCallEnd();
+            }
+        }
+// Add helper function to validate contract state
+async function validateContractState() {
+    try {
+        // Check if contract is deployed at the specified address
+        const code = await web3.eth.getCode(CONTRACT_ADDRESS);
+        if (code === '0x' || code === '0x0') {
+            throw new Error('No contract deployed at specified address');
+        }
+
+
+        // Test basic contract read method
+        await contract.methods.getUserCalls(userAccount).call();
+       
+        return true;
+    } catch (error) {
+        console.error('Contract validation error:', error);
+        return false;
+    }
+}
+        // Answer call
+        async function answerCall() {
+    if (!userAccount) {
+        showError('Please connect your wallet first.');
+        return;
+    }
+
+
+    try {
+        const callId = document.getElementById('callInput').value;
+        if (!callId) {
+            showError('Please enter a call ID.');
+            return;
+        }
+
+
+        currentCallId = callId;
+        const callDocRef = firestore.collection('calls').doc(callId);
+       
+        // Initialize peer connection first
+        pc = await initializePeerConnection();
+
+
+        // Handle ICE candidates
+        pc.onicecandidate = (event) => {
+            if (event.candidate) {
+                callDocRef.collection('answerCandidates').add(event.candidate.toJSON());
+            }
+        };
+
+
+        // Get the offer
+        const callDoc = await callDocRef.get();
+        const callData = callDoc.data();
+       
+        if (!callData) {
+            throw new Error('Call not found');
+        }
+
+
+        const offerDescription = callData.offer;
+        await pc.setRemoteDescription(new RTCSessionDescription(offerDescription));
+
+
+        // Create answer
+        const answerDescription = await pc.createAnswer();
+        await pc.setLocalDescription(answerDescription);
+
+
+        // Store answer
+        await callDocRef.update({
+            answer: {
+                sdp: answerDescription.sdp,
+                type: answerDescription.type
+            }
+        });
+
+
+        // Listen for ICE candidates
+        callDocRef.collection('offerCandidates').onSnapshot((snapshot) => {
+            snapshot.docChanges().forEach((change) => {
+                if (change.type === 'added') {
+                    pc.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                }
+            });
+        });
+
+
+        // Record on blockchain
+        await contract.methods.answerCall(callId).send({
+            from: userAccount,
+            gas: 200000
+        });
+
+
+        document.getElementById('hangupButton').disabled = false;
+        updateStatus('Call connected');
+        await updateCallHistory();
+
+
+    } catch (error) {
+        console.error('Error answering call:', error);
+        showError(error.message);
+        handleCallEnd();
+    }
+}
+
+
+
+
+
+
+        // Handle call end cleanup
+        async function handleCallEnd() {
+            try {
+                if (currentCallId && userAccount) {
+                    await contract.methods.endCall(currentCallId).send({
+                        from: userAccount,
+                        gas: 200000
+                    });
+                }
+
+
+                // Clear timeout if exists
+                if (callTimeout) {
+                    clearTimeout(callTimeout);
+                    callTimeout = null;
+                }
+
+
+                // Stop all tracks
+                if (localStream) {
+                    localStream.getTracks().forEach(track => track.stop());
+                }
+                if (remoteStream) {
+                    remoteStream.getTracks().forEach(track => track.stop());
+                }
+
+
+                // Close peer connection
+                if (pc) {
+                    pc.close();
+                    pc = null;
+                }
+
+
+                // Reset UI
+                currentCallId = null;
+                document.getElementById('callInput').value = '';
+                document.getElementById('callButton').disabled = !localStream;
+                document.getElementById('answerButton').disabled = !localStream;
+                document.getElementById('hangupButton').disabled = true;
+                document.getElementById('muteButton').disabled = !localStream;
+
+
+                updateStatus('Call ended');
+                await updateCallHistory();
+
+
+            } catch (error) {
+                console.error('Error ending call:', error);
+                showError('Error ending call');
+            }
+        }
+
+
+        // Update call history display
+        async function updateCallHistory() {
+            if (!userAccount) return;
+
+
+            try {
+                const callIds = await contract.methods.getUserCalls(userAccount).call();
+                const historyDiv = document.getElementById('callsHistory');
+                historyDiv.innerHTML = '<h3>Recent Calls</h3>';
+
+
+                for (const callId of callIds) {
+                    const call = await contract.methods.getCallDetails(callId).call();
+                    const callElement = document.createElement('div');
+                    callElement.className = `call-record ${call.active ? 'active-call' : ''}`;
+                   
+                    const timestamp = new Date(parseInt(call.timestamp) * 1000);
+                    callElement.innerHTML = `
+                        <p>Call ID: ${callId}</p>
+                        <p>Status: ${call.active ? 'Active' : 'Ended'}</p>
+                        <p>Time: ${timestamp.toLocaleString()}</p>
+                        <p>Participants: ${formatAddress(call.caller)} → ${call.receiver ? formatAddress(call.receiver) : 'Waiting...'}</p>
+                    `;
+                    historyDiv.appendChild(callElement);
+                }
+            } catch (error) {
+                console.error('Error updating call history:', error);
+                showError('Error loading call history');
+            }
+        }
+
+
+        // Helper function to format addresses
+        function formatAddress(address) {
+            return `${address.substring(0, 6)}...${address.substring(38)}`;
+        }
+
+
+        // Setup audio meter
+        function setupAudioMeter(stream) {
+            try {
+                if (!audioContext) {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const source = audioContext.createMediaStreamSource(stream);
+                const analyser = audioContext.createAnalyser();
+                source.connect(analyser);
+
+
+                function updateMeter() {
+                    const array = new Uint8Array(analyser.frequencyBinCount);
+                    analyser.getByteFrequencyData(array);
+                    const average = array.reduce((a, b) => a + b) / array.length;
+                    const meterElement = document.getElementById('audioMeter');
+                    if (meterElement) {
+                        meterElement.textContent = `Audio Level: ${Math.round(average)}`;
+                    }
+                    requestAnimationFrame(updateMeter);
+                }
+                updateMeter();
+            } catch (error) {
+                console.error('Error setting up audio meter:', error);
+                showError('Failed to setup audio meter');
+            }
+        }
+        // Toggle mute state
+        function toggleMute() {
+            if (localStream) {
+                localStream.getAudioTracks().forEach(track => {
+                    track.enabled = isMuted;
+                });
+                isMuted = !isMuted;
+                document.getElementById('muteButton').textContent = isMuted ? 'Unmute' : 'Mute';
+                updateStatus(isMuted ? 'Audio muted' : 'Audio unmuted');
+            }
+        }
+
+
+        // Load audio devices
+        async function loadAudioDevices() {
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const audioDevices = devices.filter(device => device.kind === 'audioinput');
+                const selector = document.getElementById('deviceSelector');
+               
+                audioDevices.forEach(device => {
+                    const option = document.createElement('option');
+                    option.value = device.deviceId;
+                    option.text = device.label || `Microphone ${selector.length + 1}`;
+                    selector.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading audio devices:', error);
+                showError('Failed to load audio devices');
+            }
+        }
+
+
+
+
+     // Initialize the application
+     window.addEventListener('load', async () => {
+            try {
+                await loadAudioDevices();
+                const firebaseConnected = await checkFirebaseConnection();
+                if (!firebaseConnected) {
+                    showError('Failed to connect to Firebase. Please try again.');
+                }
+            } catch (error) {
+                console.error('Initialization error:', error);
+                showError('Failed to initialize application');
+            }
+        });
+
+
+        // Event listeners
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                await loadAudioDevices();
+            } catch (error) {
+                console.error('Failed to load audio devices:', error);
+                showError('Failed to initialize application');
+            }
+        });
+        document.getElementById('connectWalletBtn').addEventListener('click', initWeb3);
+        document.getElementById('audioButton').addEventListener('click', () => initializeAudio(document.getElementById('deviceSelector').value));
+        document.getElementById('deviceSelector').addEventListener('change', (e) => {
+            if (e.target.value) {
+                initializeAudio(e.target.value);
+            }
+        });
+        document.getElementById('callButton').addEventListener('click', createCall);
+        document.getElementById('answerButton').addEventListener('click', answerCall);
+        document.getElementById('hangupButton').addEventListener('click', handleCallEnd);
+        document.getElementById('muteButton').addEventListener('click', toggleMute);
+        document.getElementById('deviceSelector').addEventListener('change', (e) => {
+            if (e.target.value) {
+                initializeAudio(e.target.value);
+            }
+        });
+    </script>
+</body>
+</html>
+
